@@ -14,16 +14,27 @@ router.post('/setup', async (req, res) => {
 
 
 router.get('/', auth, async (req, res) => {
+    
     const wallet = await Wallet.findOne({ userId: req.user.id });
+
     res.json(wallet);
 });
 
 
 
 router.get('/history/:id', auth, async (req, res) => {
-    const wallet = await Wallet.findOne({ userId: req.params.id });
-    
+    const {userId} = req.params.id;
+
+    if(!userId){
+        return res.json({
+            message: "user isn't here...."
+        })
+    }
+
+    const wallet = await Wallet.findOne({ userId: userId});
+
     if (!wallet) return res.status(404).send('Wallet not found');
+
     res.json(wallet.transactions);
 });
 
@@ -31,6 +42,21 @@ router.get('/history/:id', auth, async (req, res) => {
 router.post('/transfer', auth, async (req, res) => {
     const { toUserId, amount } = req.body;
     const fromUserId = req.user.id;
+
+    if(!toUserId || !amount){
+        return res.status(400).json({
+            message: "all fields are required."
+        })
+    }
+
+    if(amount <= 0){
+        res.status(400).json({
+            message: "Please enter an amount greater than 0."
+        })
+        return;
+    }
+
+
 
     try {
         // Fetch Sender
@@ -49,12 +75,19 @@ router.post('/transfer', auth, async (req, res) => {
         await new Promise(r => setTimeout(r, 100)); 
 
         sender.balance -= amount;
+
+
         sender.transactions.push(`Sent ${amount} to ${toUserId}`);
         await sender.save();
 
-        if (amount === 666) {
-            throw new Error("🔥 SERVER CRASHED! SIMULATED FAILURE 🔥");
-        }
+
+        
+        //this is not valid statement according to us....
+
+        // if (amount === 666) {
+        //     throw new Error("🔥 SERVER CRASHED! SIMULATED FAILURE 🔥");
+        // }
+
 
         // Add to Receiver
         receiver.balance += amount;
